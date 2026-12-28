@@ -1,0 +1,21 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: careeriq-ai
+
+  datasource:
+    url: jdbc:mysql://localhost:3307/careeriq_db
+    username: root
+    password: ${DB_Password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+  ai:
+    openai:
+      api-key: ${OPEN_API}

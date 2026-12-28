@@ -1,0 +1,406 @@
+openapi: 3.0.3
+info:
+  title: CareerIQ AI API
+  version: 1.0.0
+  description: API contract for job discovery, resume analysis, AI assistance and application tracking.
+servers:
+  - url: http://localhost:8083
+    description: Local development
+tags:
+  - name: Jobs
+  - name: Resumes
+  - name: AI
+  - name: Applications
+paths:
+  /api/jobs/discover:
+    post:
+      tags: [Jobs]
+      operationId: discoverJobs
+      summary: Discover jobs
+      description: Search an authorized job data provider and persist new listings. Does not submit applications.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobDiscoveryRequest' }
+      responses:
+        '200':
+          description: Discovery completed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiscoveryResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+  /api/jobs:
+    get:
+      tags: [Jobs]
+      operationId: listJobs
+      summary: List discovered jobs
+      parameters:
+        - name: keyword
+          in: query
+          schema: { type: string }
+        - name: location
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ApplicationStatus' }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Paged jobs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/jobs/{id}:
+    get:
+      tags: [Jobs]
+      operationId: getJobById
+      summary: Get job details
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: Job found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/jobs/export:
+    get:
+      tags: [Jobs]
+      operationId: exportJobs
+      summary: Export jobs to Excel
+      description: Returns an XLSX workbook containing discovered jobs and clickable application URLs.
+      responses:
+        '200':
+          description: Excel workbook
+          headers:
+            Content-Disposition:
+              description: Attachment filename
+              schema: { type: string, example: 'attachment; filename="careeriq-jobs.xlsx"' }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+  /api/resumes/upload:
+    post:
+      tags: [Resumes]
+      operationId: uploadResume
+      summary: Upload a resume
+      description: Accept PDF or DOCX resume files; validate actual content and size on the server.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF or DOCX file
+            encoding:
+              file:
+                contentType: application/pdf, application/vnd.openxmlformats-officedocument.wordprocessingml.document
+      responses:
+        '201':
+          description: Resume stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Resume' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+  /api/ai/jobs/{id}/match:
+    post:
+      tags: [AI]
+      operationId: matchResumeToJob
+      summary: AI resume matching
+      description: Analyze a stored resume against a stored job; scores are advisory and must be validated.
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MatchRequest' }
+      responses:
+        '200':
+          description: Matching assessment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+  /api/ai/resume/improve:
+    post:
+      tags: [AI]
+      operationId: improveResume
+      summary: Generate resume improvement suggestions
+      description: Suggest truthful edits without inventing qualifications or experience.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResumeImproveRequest' }
+      responses:
+        '200':
+          description: Resume suggestions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResumeImproveResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+  /api/ai/interview/questions:
+    post:
+      tags: [AI]
+      operationId: generateInterviewQuestions
+      summary: Generate interview questions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InterviewRequest' }
+      responses:
+        '200':
+          description: Generated questions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+  /api/applications:
+    post:
+      tags: [Applications]
+      operationId: createApplication
+      summary: Track a job application
+      description: Records a user-reported application; does not submit it to a job board.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplicationCreateRequest' }
+      responses:
+        '201':
+          description: Application recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Application' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    get:
+      tags: [Applications]
+      operationId: listApplications
+      summary: Retrieve application history
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ApplicationStatus' }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Paged applications
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApplicationPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+components:
+  parameters:
+    JobId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Conflict:
+      description: Duplicate or conflicting resource
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    PayloadTooLarge:
+      description: Uploaded file exceeds the configured size limit
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    UnsupportedMediaType:
+      description: Unsupported resume format
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    UpstreamError:
+      description: External job provider or AI service unavailable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    ApplicationStatus:
+      type: string
+      enum: [SAVED, APPLIED, INTERVIEW, REJECTED, OFFER, WITHDRAWN]
+    JobDiscoveryRequest:
+      type: object
+      required: [keyword]
+      properties:
+        keyword: { type: string, minLength: 2, maxLength: 120, example: Java Developer }
+        location: { type: string, maxLength: 120, example: Bengaluru }
+        limit: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    DiscoveryResult:
+      type: object
+      required: [foundCount, savedCount, duplicateCount]
+      properties:
+        foundCount: { type: integer, minimum: 0 }
+        savedCount: { type: integer, minimum: 0 }
+        duplicateCount: { type: integer, minimum: 0 }
+    Job:
+      type: object
+      required: [id, title, source, applyUrl, discoveredAt]
+      properties:
+        id: { type: integer, format: int64 }
+        externalJobId: { type: string }
+        title: { type: string }
+        company: { type: string }
+        location: { type: string }
+        source: { type: string, example: Adzuna }
+        description: { type: string }
+        applyUrl: { type: string, format: uri }
+        discoveredAt: { type: string, format: date-time }
+    JobPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Job' }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+    Resume:
+      type: object
+      required: [id, fileName, uploadedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        fileName: { type: string }
+        contentType: { type: string }
+        uploadedAt: { type: string, format: date-time }
+    MatchRequest:
+      type: object
+      required: [resumeId]
+      properties:
+        resumeId: { type: integer, format: int64, minimum: 1 }
+    MatchResult:
+      type: object
+      required: [jobId, resumeId, matchScore, matchedSkills, missingSkills, explanation]
+      properties:
+        jobId: { type: integer, format: int64 }
+        resumeId: { type: integer, format: int64 }
+        matchScore: { type: integer, minimum: 0, maximum: 100, description: Advisory match score }
+        matchedSkills:
+          type: array
+          items: { type: string }
+        missingSkills:
+          type: array
+          items: { type: string }
+        explanation: { type: string }
+    ResumeImproveRequest:
+      type: object
+      required: [resumeId]
+      properties:
+        resumeId: { type: integer, format: int64, minimum: 1 }
+        jobId: { type: integer, format: int64, minimum: 1, description: Optional target job }
+    ResumeImproveResult:
+      type: object
+      required: [suggestions]
+      properties:
+        suggestions:
+          type: array
+          items: { type: string }
+        suggestedSummary: { type: string }
+        cautions:
+          type: array
+          items: { type: string }
+    InterviewRequest:
+      type: object
+      required: [topic]
+      properties:
+        topic: { type: string, minLength: 2, example: Spring Boot }
+        jobId: { type: integer, format: int64, minimum: 1 }
+        difficulty:
+          type: string
+          enum: [EASY, MEDIUM, HARD]
+          default: MEDIUM
+        count: { type: integer, minimum: 1, maximum: 20, default: 5 }
+    InterviewResult:
+      type: object
+      required: [questions]
+      properties:
+        questions:
+          type: array
+          items:
+            type: object
+            required: [question]
+            properties:
+              question: { type: string }
+              suggestedAnswer: { type: string }
+    ApplicationCreateRequest:
+      type: object
+      required: [jobId, status]
+      properties:
+        jobId: { type: integer, format: int64, minimum: 1 }
+        status: { $ref: '#/components/schemas/ApplicationStatus' }
+        appliedAt: { type: string, format: date-time }
+        notes: { type: string, maxLength: 2000 }
+    Application:
+      type: object
+      required: [id, jobId, status, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        jobId: { type: integer, format: int64 }
+        status: { $ref: '#/components/schemas/ApplicationStatus' }
+        appliedAt: { type: string, format: date-time }
+        notes: { type: string }
+        createdAt: { type: string, format: date-time }
+    ApplicationPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Application' }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+    ApiError:
+      type: object
+      required: [message, status, timestamp]
+      properties:
+        message: { type: string }
+        status: { type: integer }
+        timestamp: { type: string, format: date-time }
+        path: { type: string }
