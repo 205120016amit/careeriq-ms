@@ -5,142 +5,92 @@ import com.careeriq.ai.generated.model.JobDiscoveryRequest;
 import com.careeriq.ai.job.entity.JobEntity;
 import com.careeriq.ai.job.repository.JobRepository;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
+
+import java.util.List;
 
 @Service
 public class JobDiscoveryService {
 
     private final JobRepository jobRepository;
-    private final RestClient restClient;
-    private final ObjectMapper objectMapper;
 
-    @Value("${adzuna.app-id}")
-    private String appId;
-
-    @Value("${adzuna.app-key}")
-    private String appKey;
-
-    @Value("${adzuna.country}")
-    private String country;
-
-    public JobDiscoveryService(
-            JobRepository jobRepository,
-            RestClient.Builder restClientBuilder,
-            ObjectMapper objectMapper,
-            @Value("${adzuna.base-url}") String baseUrl) {
-
+    public JobDiscoveryService(JobRepository jobRepository) {
         this.jobRepository = jobRepository;
-        this.restClient = restClientBuilder
-                .baseUrl(baseUrl)
-                .build();
-        this.objectMapper = objectMapper;
     }
 
     public DiscoveryResult discoverJobs(
             JobDiscoveryRequest request) {
 
-        String keyword = request.getKeyword();
-        String location = request.getLocation();
+        // Temporary sample data for local development.
+        List<JobEntity> sampleJobs = List.of(
+                createJob(
+                        "DEMO-JAVA-001",
+                        "Java Backend Developer",
+                        "Example Technologies",
+                        "Bengaluru",
+                        "Java, Spring Boot, REST APIs, MySQL"
+                ),
+                createJob(
+                        "DEMO-SPRING-002",
+                        "Spring Boot Developer",
+                        "Sample Solutions",
+                        "Hyderabad",
+                        "Spring Boot, Microservices, Docker"
+                ),
+                createJob(
+                        "DEMO-BACKEND-003",
+                        "Backend Software Engineer",
+                        "Demo Software",
+                        "Noida",
+                        "Java, SQL, REST APIs, AWS"
+                )
+        );
 
-        Integer limit = request.getLimit();
+        int saved = 0;
+        int duplicates = 0;
 
-        if (limit == null) {
-            limit = 20;
-        }
+        for (JobEntity job : sampleJobs) {
 
-        String response = restClient.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/jobs/{country}/search/1")
-                        .queryParam("app_id", appId)
-                        .queryParam("app_key", appKey)
-                        .queryParam("what", keyword)
-                        .queryParam(
-                                "where",
-                                location == null ? "" : location
-                        )
-                        .queryParam("results_per_page", limit)
-                        .build(country))
-                .retrieve()
-                .body(String.class);
+            if (jobRepository.existsByExternalJobId(
+                    job.getExternalJobId())) {
 
-        int foundCount = 0;
-        int savedCount = 0;
-        int duplicateCount = 0;
-
-        try {
-
-            JsonNode root = objectMapper.readTree(response);
-            JsonNode results = root.path("results");
-
-            if (!results.isArray()) {
-                throw new IllegalStateException(
-                        "Invalid job search response");
+                duplicates++;
+                continue;
             }
 
-            for (JsonNode result : results) {
-
-                foundCount++;
-
-                String externalId =
-                        "ADZUNA_" + result.path("id").asText();
-
-                if (jobRepository.existsByExternalJobId(
-                        externalId)) {
-
-                    duplicateCount++;
-                    continue;
-                }
-
-                String applyUrl =
-                        result.path("redirect_url").asText();
-
-                if (!applyUrl.startsWith("https://")) {
-                    continue;
-                }
-
-                JobEntity job = new JobEntity();
-
-                job.setExternalJobId(externalId);
-                job.setTitle(
-                        result.path("title").asText());
-
-                job.setCompany(
-                        result.path("company")
-                                .path("display_name")
-                                .asText("Unknown"));
-
-                job.setLocation(
-                        result.path("location")
-                                .path("display_name")
-                                .asText("Unknown"));
-
-                job.setDescription(
-                        result.path("description").asText());
-
-                job.setApplyUrl(applyUrl);
-                job.setSource("Adzuna");
-
-                jobRepository.save(job);
-
-                savedCount++;
-            }
-
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalStateException(
-                    "Unable to parse job search response", e);
+            jobRepository.save(job);
+            saved++;
         }
 
         DiscoveryResult result = new DiscoveryResult();
 
-        result.setFoundCount(foundCount);
-        result.setSavedCount(savedCount);
-        result.setDuplicateCount(duplicateCount);
+        result.setFoundCount(sampleJobs.size());
+        result.setSavedCount(saved);
+        result.setDuplicateCount(duplicates);
 
         return result;
+    }
+
+    private JobEntity createJob(
+            String externalId,
+            String title,
+            String company,
+            String location,
+            String description) {
+
+        JobEntity job = new JobEntity();
+
+        job.setExternalJobId(externalId);
+        job.setTitle(title);
+        job.setCompany(company);
+        job.setLocation(location);
+        job.setSource("DEMO");
+
+        // Placeholder URL for local testing only.
+        job.setApplyUrl("https://example.com/jobs/" + externalId);
+
+        job.setDescription(description);
+
+        return job;
     }
 }

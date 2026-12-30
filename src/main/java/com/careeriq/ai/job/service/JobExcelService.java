@@ -11,20 +11,17 @@ import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.List;
 
 @Service
 public class JobExcelService {
 
-    private final JobRepository jobRepository;
+    private final JobRepository repository;
 
-    public JobExcelService(JobRepository jobRepository) {
-        this.jobRepository = jobRepository;
+    public JobExcelService(JobRepository repository) {
+        this.repository = repository;
     }
 
     public byte[] exportJobs() {
-
-        List<JobEntity> jobs = jobRepository.findAll();
 
         try (Workbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream output =
@@ -33,69 +30,58 @@ public class JobExcelService {
             Sheet sheet = workbook.createSheet("Jobs");
 
             String[] headers = {
-                    "ID",
-                    "Job Title",
-                    "Company",
-                    "Location",
-                    "Source",
-                    "Apply Link"
+                    "ID", "Job Title", "Company",
+                    "Location", "Source", "Apply Link"
             };
 
             Row header = sheet.createRow(0);
 
+            CellStyle headerStyle = workbook.createCellStyle();
+            Font headerFont = workbook.createFont();
+            headerFont.setBold(true);
+            headerStyle.setFont(headerFont);
+
             for (int i = 0; i < headers.length; i++) {
-                header.createCell(i)
-                        .setCellValue(headers[i]);
+                Cell cell = header.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
             }
+
+            CellStyle linkStyle = workbook.createCellStyle();
+            Font linkFont = workbook.createFont();
+
+            linkFont.setColor(IndexedColors.BLUE.getIndex());
+            linkFont.setUnderline(Font.U_SINGLE);
+            linkStyle.setFont(linkFont);
 
             CreationHelper helper =
                     workbook.getCreationHelper();
 
-            CellStyle hyperlinkStyle =
-                    workbook.createCellStyle();
+            int index = 1;
 
-            Font font = workbook.createFont();
-            font.setColor(IndexedColors.BLUE.getIndex());
-            font.setUnderline(Font.U_SINGLE);
+            for (JobEntity job : repository.findAll()) {
 
-            hyperlinkStyle.setFont(font);
+                Row row = sheet.createRow(index++);
 
-            int rowIndex = 1;
-
-            for (JobEntity job : jobs) {
-
-                Row row = sheet.createRow(rowIndex++);
-
-                row.createCell(0)
-                        .setCellValue(job.getId());
-
-                row.createCell(1)
-                        .setCellValue(safe(job.getTitle()));
-
-                row.createCell(2)
-                        .setCellValue(safe(job.getCompany()));
-
-                row.createCell(3)
-                        .setCellValue(safe(job.getLocation()));
-
-                row.createCell(4)
-                        .setCellValue(safe(job.getSource()));
+                row.createCell(0).setCellValue(job.getId());
+                row.createCell(1).setCellValue(safe(job.getTitle()));
+                row.createCell(2).setCellValue(safe(job.getCompany()));
+                row.createCell(3).setCellValue(safe(job.getLocation()));
+                row.createCell(4).setCellValue(safe(job.getSource()));
 
                 Cell linkCell = row.createCell(5);
-
                 linkCell.setCellValue("Apply");
 
                 if (job.getApplyUrl() != null
                         && job.getApplyUrl().startsWith("https://")) {
 
-                    Hyperlink link =
-                            helper.createHyperlink(
-                                    HyperlinkType.URL);
+                    Hyperlink hyperlink =
+                            helper.createHyperlink(HyperlinkType.URL);
 
-                    link.setAddress(job.getApplyUrl());
+                    hyperlink.setAddress(job.getApplyUrl());
 
-                    linkCell.setHyperlink(link);
-                    linkCell.setCellStyle(hyperlinkStyle);
+                    linkCell.setHyperlink(hyperlink);
+                    linkCell.setCellStyle(linkStyle);
                 }
             }
 
@@ -104,7 +90,6 @@ public class JobExcelService {
             }
 
             workbook.write(output);
-
             return output.toByteArray();
 
         } catch (IOException e) {
@@ -114,10 +99,7 @@ public class JobExcelService {
     }
 
     private String safe(String value) {
-
-        if (value == null) {
-            return "";
-        }
+        if (value == null) return "";
 
         if (!value.isEmpty()
                 && "=+-@\t\r".indexOf(value.charAt(0)) >= 0) {

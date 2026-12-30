@@ -2,11 +2,10 @@ package com.careeriq.ai.resume.controller;
 
 import com.careeriq.ai.generated.api.ResumesApi;
 import com.careeriq.ai.generated.model.Resume;
-import jakarta.inject.Inject;
-
 import com.careeriq.ai.resume.service.ResumeService;
 
-import org.springframework.http.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 

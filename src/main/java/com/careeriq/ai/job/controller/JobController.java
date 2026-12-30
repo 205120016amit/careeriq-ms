@@ -7,8 +7,6 @@ import com.careeriq.ai.job.service.JobDiscoveryService;
 import com.careeriq.ai.job.service.JobService;
 import com.careeriq.ai.job.service.JobExcelService;
 
-import jakarta.inject.Inject;
-
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
@@ -35,10 +33,9 @@ public class JobController implements JobsApi {
     public ResponseEntity<DiscoveryResult> discoverJobs(
             JobDiscoveryRequest request) {
 
-        DiscoveryResult result =
-                discoveryService.discoverJobs(request);
-
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(
+                discoveryService.discoverJobs(request)
+        );
     }
 
     @Override
@@ -49,27 +46,24 @@ public class JobController implements JobsApi {
             Integer page,
             Integer size) {
 
-        JobPage result = jobService.listJobs(
-                keyword, location, status, page, size);
-
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(
+                jobService.listJobs(
+                        keyword, location, status, page, size)
+        );
     }
 
     @Override
     public ResponseEntity<Job> getJobById(Long id) {
 
-        Job job = jobService.getJobDtoById(id);
-
-        return ResponseEntity.ok(job);
+        return ResponseEntity.ok(
+                jobService.getJobDtoById(id)
+        );
     }
 
     @Override
     public ResponseEntity<Resource> exportJobs() {
 
-        byte[] excel = excelService.exportJobs();
-
-        ByteArrayResource resource =
-                new ByteArrayResource(excel);
+        byte[] bytes = excelService.exportJobs();
 
         return ResponseEntity.ok()
                 .header(
@@ -79,7 +73,7 @@ public class JobController implements JobsApi {
                 .contentType(MediaType.parseMediaType(
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 ))
-                .contentLength(excel.length)
-                .body(resource);
+                .contentLength(bytes.length)
+                .body(new ByteArrayResource(bytes));
     }
 }

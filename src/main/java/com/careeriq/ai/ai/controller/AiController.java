@@ -5,7 +5,7 @@ import com.careeriq.ai.generated.api.AiApi;
 import com.careeriq.ai.generated.model.*;
 
 import com.careeriq.ai.ai.service.AiService;
-import jakarta.inject.Inject;
+//import jakarta.inject.Inject;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
