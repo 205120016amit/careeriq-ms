@@ -192,25 +192,25 @@ public class AiService {
         return result;
     }
 
-    public record MatchAnalysis(
-            Integer matchScore,
-            List<String> matchedSkills,
-            List<String> missingSkills,
-            String explanation
-    ) {}
-
-    public record ResumeAnalysis(
-            List<String> suggestions,
-            String suggestedSummary,
-            List<String> cautions
-    ) {}
-
-    public record InterviewQuestion(
-            String question,
-            String suggestedAnswer
-    ) {}
-
-    public record InterviewAnalysis(
-            List<InterviewQuestion> questions
-    ) {}
+//    public record MatchAnalysis(
+//            Integer matchScore,
+//            List<String> matchedSkills,
+//            List<String> missingSkills,
+//            String explanation
+//    ) {}
+//
+//    public record ResumeAnalysis(
+//            List<String> suggestions,
+//            String suggestedSummary,
+//            List<String> cautions
+//    ) {}
+//
+//    public record InterviewQuestion(
+//            String question,
+//            String suggestedAnswer
+//    ) {}
+//
+//    public record InterviewAnalysis(
+//            List<InterviewQuestion> questions
+//    ) {}
 }
